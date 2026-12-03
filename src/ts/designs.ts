@@ -6,11 +6,13 @@
  *   - Mobile nav toggle
  *   - AOS init
  *   - Active nav link highlight
- *   - Category filter (All / Illustration / Poster)
+ *   - Category filter (buttons built from categories.json by gallery.ts)
+ *   - Loading admin-uploaded designs and carousel posts (gallery.ts)
  *   - Lightbox open / close / navigate + keyboard (Escape, ArrowLeft, ArrowRight)
  */
 
 // AOS type is declared in src/ts/aos.d.ts (shared across all page modules)
+import { loadDynamicGallery } from './gallery';
 
 document.addEventListener('DOMContentLoaded', () => {
   // -----------------------------------------------------------
@@ -66,24 +68,34 @@ document.addEventListener('DOMContentLoaded', () => {
   // -----------------------------------------------------------
   // 5. Category filter
   // -----------------------------------------------------------
-  const filterButtons = document.querySelectorAll<HTMLButtonElement>('.category-filters .filter-btn');
+  // Buttons are rebuilt from categories.json by gallery.ts, so clicks are
+  // delegated to the container instead of bound to each button.
+  const filterBar = document.querySelector<HTMLElement>('.category-filters');
+
+  function activeFilter(): string {
+    return filterBar?.querySelector<HTMLElement>('.filter-btn.is-active')?.dataset['category'] ?? 'all';
+  }
 
   function applyFilter(selected: string): void {
-    // Re-query cards each time so dynamically injected carousel cards are included
+    // Re-query cards each time so dynamically injected cards are included
     const allCards = document.querySelectorAll<HTMLElement>('#design-gallery .design-card');
     allCards.forEach((card) => {
       const match = selected === 'all' || card.dataset['category'] === selected;
-      (card as HTMLElement).style.display = match ? '' : 'none';
+      card.style.display = match ? '' : 'none';
     });
   }
 
-  filterButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      filterButtons.forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-      applyFilter(btn.dataset['category'] ?? 'all');
-    });
+  filterBar?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.filter-btn');
+    if (!btn) return;
+    filterBar.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('is-active'));
+    btn.classList.add('is-active');
+    applyFilter(btn.dataset['category'] ?? 'all');
   });
+
+  // New cards from Supabase arrive after the user may already have filtered
+  document.addEventListener('gallery:updated', () => applyFilter(activeFilter()));
+  void loadDynamicGallery();
 
   // -----------------------------------------------------------
   // 6. Lightbox — skip carousel post cards (they handle their own navigation)
