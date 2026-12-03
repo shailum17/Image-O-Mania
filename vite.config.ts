@@ -8,7 +8,7 @@ export default defineConfig({
         // Root
         main:          'index.html',
         // Pages subfolder — all real pages live here
-        search:        'pages/Search.html',
+        search:        'pages/search.html',
         designs:       'pages/my_designs.html',
         collaboration: 'pages/collaboration.html',
         about:         'pages/about.html',

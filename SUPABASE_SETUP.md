@@ -30,7 +30,7 @@ Making the bucket public lets the browser fetch image URLs without authenticatio
 2. Click the **Settings** (gear) icon or the **Policies** tab.
 3. Ensure the bucket is marked as **Public**. If it was created as public in step 2, this is already done.
 
-> **Note:** If you need private images, leave the bucket private and update `supabase-images.js` to use signed URLs instead of public URLs. That requires additional RLS policy configuration.
+> **Note:** If you need private images, leave the bucket private and update `src/js/carousel-posts.js` to use signed URLs instead of public URLs. That requires additional RLS policy configuration.
 
 ---
 

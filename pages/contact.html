@@ -1,74 +1,236 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-page="contact">
 <head>
-  <script>
-    window.addEventListener('DOMContentLoaded', function() {
-      var loader = document.getElementById('page-loader');
-      if(loader) {
-        setTimeout(function() {
-          loader.classList.add('hide');
-        }, 600);
-      }
-    });
-  </script>
-  <link rel="stylesheet" href="../styles/page-loader.css">
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Contact Me - imageOmania</title>
-  <link rel="stylesheet" href="../styles/contact.css" />
-  <link rel="stylesheet" href="../styles/style.css">
-  <link rel="stylesheet" href="../styles/footer-style.css" />
-  <link rel="stylesheet" href="../styles/brand-colors.css" />
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Get in touch with imageOmania — questions, feedback and design contributions." />
+  <title>Contact — imageOmania</title>
+
+  <!-- Favicon -->
   <link rel="icon" type="image/png" href="../Assets/favicon.png" />
 
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- Site CSS -->
+  <link rel="stylesheet" href="../src/styles/tokens.css" />
+  <link rel="stylesheet" href="../src/styles/base.css" />
+  <link rel="stylesheet" href="../src/styles/components.css" />
+  <link rel="stylesheet" href="../src/styles/page-loader.css" />
+  <link rel="stylesheet" href="../src/styles/pages/contact.css" />
 </head>
 <body>
+
   <!-- Page Loader -->
-  <div class="page-loader" id="page-loader">
+  <div class="page-loader" id="page-loader" aria-hidden="true">
     <div class="loader-wrapper">
-      <span class="loader-letter">G</span>
-      <span class="loader-letter">e</span>
-      <span class="loader-letter">n</span>
-      <span class="loader-letter">e</span>
-      <span class="loader-letter">r</span>
-      <span class="loader-letter">a</span>
-      <span class="loader-letter">t</span>
       <span class="loader-letter">i</span>
-      <span class="loader-letter">n</span>
+      <span class="loader-letter">m</span>
+      <span class="loader-letter">a</span>
       <span class="loader-letter">g</span>
+      <span class="loader-letter">e</span>
+      <span class="loader-letter">O</span>
+      <span class="loader-letter">m</span>
+      <span class="loader-letter">a</span>
+      <span class="loader-letter">n</span>
+      <span class="loader-letter">i</span>
       <div class="loader"></div>
     </div>
   </div>
-  <div id="header"></div>
-  <main id="main" role="main">
-  <section class="contact-section">
-    <div class="contact-container">
-      <div class="contact-left">
-        <h1>Let's talk about everything!</h1>
-        <p>Contact about Queries and Contributions</p>
-        <p>If form doesn't work mail to "shailendramourya17@gmail.com"</p>
-        <img src="../Assets/contact/contact-image.png" alt="Contact Illustration" />
+
+  <!-- Skip link -->
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Main navigation">
+        <a href="../index.html" class="nav__logo" aria-label="imageOmania home">
+          imageO<span class="accent">mania</span>
+        </a>
+
+        <ul class="nav__links" id="nav-links" role="list">
+          <li><a href="../index.html" data-page-link="home">Home</a></li>
+          <li><a href="search.html" data-page-link="search">Search</a></li>
+          <li><a href="my_designs.html" data-page-link="designs">My Designs</a></li>
+          <li><a href="collaboration.html" data-page-link="collaboration">Collaborate</a></li>
+          <li><a href="about.html" data-page-link="about">About</a></li>
+        </ul>
+
+        <button
+          class="nav__toggle"
+          id="nav-toggle"
+          aria-label="Toggle navigation"
+          aria-expanded="false"
+          aria-controls="nav-mobile"
+          type="button"
+        >
+          <span class="nav__toggle-bar"></span>
+          <span class="nav__toggle-bar"></span>
+          <span class="nav__toggle-bar"></span>
+        </button>
+      </nav>
+
+      <nav class="nav__mobile" id="nav-mobile" aria-label="Mobile navigation">
+        <a href="../index.html" data-page-link="home">Home</a>
+        <a href="search.html" data-page-link="search">Search</a>
+        <a href="my_designs.html" data-page-link="designs">My Designs</a>
+        <a href="collaboration.html" data-page-link="collaboration">Collaborate</a>
+        <a href="about.html" data-page-link="about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="contact-section">
+      <div class="container contact-grid">
+
+        <div class="contact-intro">
+          <p class="contact-intro__eyebrow">
+            <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+            Contact
+          </p>
+          <h1 class="contact-intro__heading">Let's talk about everything!</h1>
+          <p class="contact-intro__text">Questions, feedback or design contributions are all welcome.</p>
+          <p class="contact-intro__text">
+            If the form doesn't work, email
+            <a href="mailto:shailendramourya17@gmail.com">shailendramourya17@gmail.com</a>.
+          </p>
+          <img class="contact-intro__img" src="../Assets/contact/contact-image.png" alt="Contact illustration" loading="lazy" />
+        </div>
+
+        <form class="contact-form" action="https://formspree.io/f/movwzzey" method="POST">
+          <div class="form-group">
+            <label for="contact-name">Name</label>
+            <input type="text" id="contact-name" name="name" placeholder="Your name" autocomplete="name" required />
+          </div>
+          <div class="form-group">
+            <label for="contact-email">Email</label>
+            <input type="email" id="contact-email" name="email" placeholder="you@example.com" autocomplete="email" required />
+          </div>
+          <div class="form-group">
+            <label for="contact-subject">Subject</label>
+            <input type="text" id="contact-subject" name="subject" placeholder="Subject" />
+          </div>
+          <div class="form-group">
+            <label for="contact-message">Message</label>
+            <textarea id="contact-message" name="message" placeholder="Write your message" rows="6" required></textarea>
+          </div>
+          <!-- Formspree honeypot: bots fill this, people never see it -->
+          <div class="contact-form__hp" aria-hidden="true">
+            <label for="contact-gotcha">Leave this field empty</label>
+            <input type="text" id="contact-gotcha" name="_gotcha" tabindex="-1" autocomplete="off" />
+          </div>
+          <button type="submit" class="btn-primary">
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+            Send Message
+          </button>
+        </form>
+
       </div>
-      <div class="contact-right">
-        <form action="https://formspree.io/f/movwzzey" method="POST" enctype="multipart/form-data">
-  <input type="text" name="name" placeholder="Your name" required />
-  <input type="email" name="email" placeholder="Email" required />
-  <input type="text" name="subject" placeholder="Subject" />
-  <textarea name="message" placeholder="Write your message" rows="6" required></textarea>
+    </section>
 
-  <!-- Optional image upload -->
-  <label style="margin: 8px 0; display: block;">Optional Image Upload:</label>
-  <input type="file" name="image" accept="image/*" />
+  </main>
 
-  <button type="submit">Send Message</button>
-</form>
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__grid">
 
+        <div class="footer__col footer__brand">
+          <a href="../index.html" class="nav__logo" aria-label="imageOmania home">
+            imageO<span class="accent">mania</span>
+          </a>
+          <p class="footer__tagline">
+            A creative image search and design portfolio — discover stunning visuals
+            and original illustrations.
+          </p>
+        </div>
+
+        <div class="footer__col">
+          <h4>Quick Links</h4>
+          <ul role="list">
+            <li><a href="../index.html">Home</a></li>
+            <li><a href="search.html">Search</a></li>
+            <li><a href="my_designs.html">My Designs</a></li>
+            <li><a href="collaboration.html">Collaborate</a></li>
+            <li><a href="about.html">About</a></li>
+            <li><a href="contact.html">Contact</a></li>
+          </ul>
+        </div>
+
+        <div class="footer__col">
+          <h4>Resources</h4>
+          <ul role="list">
+            <li><a href="https://unsplash.com" target="_blank" rel="noopener noreferrer">Unsplash Photos</a></li>
+            <li><a href="https://lexica.art" target="_blank" rel="noopener noreferrer">Lexica AI Art</a></li>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+          </ul>
+        </div>
+
+        <div class="footer__col">
+          <h4>Connect</h4>
+          <ul role="list" class="footer__social">
+            <li>
+              <a href="https://pinterest.com" target="_blank" rel="noopener noreferrer" aria-label="Pinterest">
+                <i class="fa-brands fa-pinterest" aria-hidden="true"></i>
+                Pinterest
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                <i class="fa-brands fa-github" aria-hidden="true"></i>
+                GitHub
+              </a>
+            </li>
+            <li>
+              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+                <i class="fa-brands fa-linkedin" aria-hidden="true"></i>
+                LinkedIn
+              </a>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div class="footer__bottom">
+        <span>&copy; <span id="footer-year">2024</span> imageOmania. All rights reserved.</span>
+        <span>Made with <span aria-hidden="true">&#9829;</span><span class="sr-only">love</span> by Shailendra Mourya</span>
       </div>
     </div>
-  </section>
-  </main>
-  <div id="footer"></div>
-  <script src="../scripts/script.js"></script>
+  </footer>
+
+  <script>
+    (function () {
+      var el = document.getElementById('footer-year');
+      if (el) el.textContent = new Date().getFullYear().toString();
+
+      // Mobile nav toggle
+      var toggle = document.getElementById('nav-toggle');
+      var mobileNav = document.getElementById('nav-mobile');
+      if (toggle && mobileNav) {
+        toggle.addEventListener('click', function () {
+          var isOpen = mobileNav.classList.toggle('is-open');
+          toggle.setAttribute('aria-expanded', isOpen.toString());
+        });
+      }
+
+      // Hide page loader
+      var loader = document.getElementById('page-loader');
+      if (loader) {
+        setTimeout(function () {
+          loader.classList.add('hide');
+        }, 600);
+      }
+    })();
+  </script>
+
 </body>
 </html>

@@ -20,31 +20,42 @@ A visually stunning design gallery rebuilt with a modern TypeScript + Vite stack
 
 ```
 imageOmania/
+├── index.html               # Home page (site root)
+├── pages/                   # All other pages (one HTML file per route)
+│   ├── search.html          # /search
+│   ├── my_designs.html      # /my-designs
+│   ├── collaboration.html   # /collaboration
+│   ├── about.html           # /about
+│   ├── contact.html         # /contact
+│   ├── privacy.html         # /privacy
+│   └── admin.html           # /admin
 ├── src/
-│   ├── ts/                  # TypeScript modules (one per page)
+│   ├── ts/                  # TypeScript page modules (one per page)
 │   │   ├── home.ts
 │   │   ├── about.ts
 │   │   ├── search.ts
 │   │   ├── designs.ts
 │   │   └── collaboration.ts
+│   ├── js/                  # Plain-JS ES modules
+│   │   ├── carousel-posts.js   # Supabase carousel loader (my_designs)
+│   │   └── pinterest.js        # Pinterest pin helper (admin)
 │   ├── styles/              # CSS — tokens, components, per-page
 │   │   ├── tokens.css
 │   │   ├── base.css
 │   │   ├── components.css
 │   │   ├── page-loader.css
 │   │   └── pages/
-│   └── components/          # Shared HTML partials (header, footer)
-│
+│   └── components/          # Reference copies of the shared header/footer markup
 ├── Assets/                  # Images, SVGs, icons
-├── index.html               # Home page
-├── about.html
-├── search.html
-├── designs.html
-├── collaboration.html
-├── vite.config.ts
-├── tsconfig.json
+├── vite.config.ts           # Build inputs (index.html + pages/*.html)
+├── vercel.json              # Clean-URL rewrites to pages/*
+├── tsconfig.json            # Type-check only (noEmit) — Vite does the bundling
 └── package.json
 ```
+
+> When adding a page: create it in `pages/`, add it to `rollupOptions.input`
+> in `vite.config.ts`, and add a rewrite in `vercel.json`. Keep filenames
+> lowercase — Vercel is case-sensitive.
 
 ---
 
