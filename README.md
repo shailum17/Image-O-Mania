@@ -67,6 +67,16 @@ imageOmania/
 npm install
 ```
 
+### Configure API keys
+
+All API keys and settings are read from environment variables (see `src/js/config.js`).
+
+```bash
+cp .env.example .env
+```
+
+Fill in the values in `.env` (never commit it — it is git-ignored). For the deployed site, add the same variables in Vercel → Project → Settings → Environment Variables and redeploy. See `SUPABASE_SETUP.md` for details, including what `VITE_*` variables do and do not protect.
+
 ### Run development server
 
 ```bash

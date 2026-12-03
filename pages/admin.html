@@ -1185,14 +1185,16 @@
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
     import { postToPinterest } from '../src/js/pinterest.js';
+    import { SUPABASE_URL, SUPABASE_ANON_KEY, ADMIN_PASSWORD, hasSupabaseConfig } from '../src/js/config.js';
 
-    // ── Supabase client ──────────────────────────────────────────
-    const SUPABASE_URL     = 'https://mksomjbsvpxbkikjacrz.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_6arxml-8yamM1RQyat8BlQ_YSKvz30j';
-    const BUCKET            = 'designs';
-    const ADMIN_PASSWORD    = 'imageomania2024';
+    // ── Supabase client (keys come from .env — see .env.example) ──
+    const BUCKET = 'designs';
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // The admin panel can only work when both Supabase and the admin
+    // password are configured; otherwise the login stays locked.
+    const adminConfigured = hasSupabaseConfig && ADMIN_PASSWORD !== '';
+
+    const supabase = hasSupabaseConfig ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
     // ── DOM refs ─────────────────────────────────────────────────
     const gate        = document.getElementById('gate');
@@ -1295,8 +1297,13 @@
       dashboard.style.display = 'block';
     }
 
-    // Check session on load
-    if (sessionStorage.getItem('admin_auth') === 'true') {
+    if (!adminConfigured) {
+      gateError.textContent = 'Admin panel is not configured. Set VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and VITE_ADMIN_PASSWORD (see .env.example).';
+      gateError.style.display = 'block';
+      gateBtn.disabled = true;
+      gatePwd.disabled = true;
+    } else if (sessionStorage.getItem('admin_auth') === 'true') {
+      // Check session on load
       showDashboard();
     }
 
@@ -1304,8 +1311,9 @@
     gatePwd.addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
 
     function handleLogin() {
+      if (!adminConfigured) return;
       const val = gatePwd.value;
-      if (val === ADMIN_PASSWORD) {
+      if (val !== '' && val === ADMIN_PASSWORD) {
         sessionStorage.setItem('admin_auth', 'true');
         gateError.style.display = 'none';
         showDashboard();

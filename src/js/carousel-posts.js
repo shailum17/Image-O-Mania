@@ -1,6 +1,8 @@
 /**
  * carousel-posts.js — Self-contained, no external imports from the page.
  *
+ * Supabase keys come from .env via config.js (see .env.example).
+ *
  * Loads carousel posts from Supabase storage and injects them into
  * the .designs-gallery as swipeable multi-image cards.
  *
@@ -9,6 +11,8 @@
  *   carousel-posts/<postId>/img-xxx.jpg
  */
 
+import { SUPABASE_URL, SUPABASE_ANON_KEY, hasSupabaseConfig } from './config.js';
+
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 const BUCKET       = 'designs';
 const CP_ROOT      = 'carousel-posts';
@@ -16,14 +20,13 @@ const META_PATH    = `${CP_ROOT}/meta.json`;
 
 // ── Load Supabase client ───────────────────────────────────────────
 async function getSupabase() {
-  const config = window.SUPABASE_CONFIG;
-  if (!config?.url || !config?.anonKey) {
-    console.warn('[CarouselPosts] window.SUPABASE_CONFIG not set.');
+  if (!hasSupabaseConfig) {
+    console.warn('[CarouselPosts] Supabase env vars not set — skipping carousel posts.');
     return null;
   }
   try {
-    const { createClient } = await import(SUPABASE_CDN);
-    return createClient(config.url, config.anonKey);
+    const { createClient } = await import(/* @vite-ignore */ SUPABASE_CDN);
+    return createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   } catch (err) {
     console.error('[CarouselPosts] Failed to load Supabase SDK:', err);
     return null;

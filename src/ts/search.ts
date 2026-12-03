@@ -170,7 +170,10 @@ async function searchImages(query: string): Promise<void> {
     } else {
       // ── Unsplash photo search ─────────────────────────────
       // API key is ONLY read from the environment — never hardcoded.
-      const key = (import.meta.env as Record<string, string>)['VITE_UNSPLASH_KEY'];
+      const key = import.meta.env.VITE_UNSPLASH_KEY;
+      if (!key) {
+        throw new Error('VITE_UNSPLASH_KEY is not set (see .env.example)');
+      }
 
       const params = new URLSearchParams({
         query: currentQuery,

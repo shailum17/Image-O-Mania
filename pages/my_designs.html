@@ -436,12 +436,6 @@
 
   <!-- Carousel post loader (injects multi-image cards from Supabase) -->
   <script type="module">
-    window.SUPABASE_CONFIG = {
-      url:     'https://mksomjbsvpxbkikjacrz.supabase.co',
-      anonKey: 'sb_publishable_6arxml-8yamM1RQyat8BlQ_YSKvz30j',
-    };
-  </script>
-  <script type="module">
     import { loadCarouselPosts } from '../src/js/carousel-posts.js';
     document.addEventListener('DOMContentLoaded', () => loadCarouselPosts());
   </script>

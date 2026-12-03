@@ -1,10 +1,13 @@
 node_modules/
 dist/
+
+# Environment files — real keys live here; only the example is committed
 .env
+.env.*
+!.env.example
 
 # Kiro IDE
 .kiro/
 
 # Agent task files
 .agents/
-

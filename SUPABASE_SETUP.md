@@ -56,62 +56,41 @@ Making the bucket public lets the browser fetch image URLs without authenticatio
 
 ---
 
-## 6. Fill in `window.SUPABASE_CONFIG` in `pages/my_designs.html`
+## 6. Put your keys in `.env`
 
-Open `pages/my_designs.html` and find this block near the bottom:
+All keys are read from environment variables by `src/js/config.js` — nothing is hardcoded in the HTML or JS.
 
-```js
-window.SUPABASE_CONFIG = {
-  url: 'YOUR_SUPABASE_URL',
-  anonKey: 'YOUR_SUPABASE_ANON_KEY'
-};
-```
+1. Copy the example file in the project root:
 
-Replace the placeholders with your real values:
+   ```bash
+   cp .env.example .env
+   ```
 
-```js
-window.SUPABASE_CONFIG = {
-  url: 'https://xyzxyzxyz.supabase.co',   // your Project URL
-  anonKey: 'eyJhbGciOiJIUzI1NiIs...'      // your anon public key
-};
-```
+2. Fill in your Supabase values:
 
-Save the file. Reload the page — the gallery will now fetch images from Supabase instead of using the static local files.
+   ```
+   VITE_SUPABASE_URL=https://xyzxyzxyz.supabase.co
+   VITE_SUPABASE_ANON_KEY=sb_publishable_...
+   ```
 
-If Supabase is unreachable or the bucket is empty, the page silently falls back to the static `<figure>` cards already in the HTML.
+3. Restart `npm run dev` (Vite only reads `.env` at startup). The gallery and admin panel will now use Supabase.
+
+If the variables are missing, the gallery falls back to the static `<figure>` cards in the HTML and the admin login stays locked with a "not configured" message.
 
 ---
 
-## 7. Using environment variables for production Vite builds
+## 7. Set the same variables on Vercel
 
-For a production build it is better practice to keep credentials out of the HTML file. The project already has placeholder entries in `.env`:
-
-```
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-Replace those placeholder values with your real credentials, then create (or update) `src/ts/supabase.ts` to export a configured client:
-
-```ts
-import { createClient } from '@supabase/supabase-js';
-
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
-```
-
-You can then import this client in TypeScript modules that are processed by Vite, keeping credentials out of the built HTML.
+`.env` is git-ignored, so the deployed site does not see it. In Vercel go to **Project → Settings → Environment Variables**, add every variable from `.env.example` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ADMIN_PASSWORD`, `VITE_UNSPLASH_KEY`, and optionally the Pinterest ones), then **redeploy** — Vite bakes the values in at build time.
 
 ---
 
-## 8. ⚠️ Never commit real credentials to git
+## 8. ⚠️ What `.env` does and does not protect
 
-- The `.env` file already contains a live `VITE_UNSPLASH_KEY`. If you haven't already, add `.env` to `.gitignore` to avoid accidentally committing it. Check with `git check-ignore -v .env`.
-- The Supabase placeholder values added to `.env` are safe as-is, but once you replace them with real keys the entire file becomes sensitive.
-- Never put a real Supabase URL or anon key directly inside a committed HTML or JS file.
-- The `anon` key is technically public-safe (it respects RLS policies), but it is still best practice to keep it out of version control.
+- `.env` (and any `.env.*` except `.env.example`) is in `.gitignore`, so keys stay out of version control. Check with `git check-ignore -v .env`.
+- **Every `VITE_*` variable is built into the JavaScript the browser downloads.** Anyone can read them from the deployed site's source. `.env` keeps keys out of git; it does not make them secret.
+- That is fine for the Supabase **anon/publishable** key *provided your RLS / storage policies only let anonymous users read*. Never put the Supabase `service_role` key in a `VITE_*` variable.
+- The admin password and Pinterest token are also visible in the built JS. Real protection needs server-side code (Supabase Auth for the admin, a serverless function for Pinterest).
 
 ---
 
@@ -121,6 +100,7 @@ You can then import this client in TypeScript modules that are processed by Vite
 - [ ] `designs` bucket created and set to **public**
 - [ ] Design images uploaded to the bucket
 - [ ] Project URL and anon key copied from Settings → API
-- [ ] `window.SUPABASE_CONFIG` in `pages/my_designs.html` updated with real values
+- [ ] `.env` created from `.env.example` with real values
+- [ ] Same variables added in Vercel → Environment Variables, then redeployed
 - [ ] Page tested in browser — gallery loads from Supabase
 - [ ] Real credentials NOT committed to git
