@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>Admin Panel — Image-O-Mania</title>
   <style>
     /* ── Reset & Base ── */
@@ -862,24 +863,36 @@
 <body>
 
   <!-- ══════════════════════════════════════
-       PASSWORD GATE
+       LOGIN (Supabase Auth). This only hides the UI — what a visitor can
+       change is enforced by the Storage policies in supabase/storage-policies.sql.
   ══════════════════════════════════════ -->
   <div id="gate" role="main" aria-label="Admin login">
-    <div class="login-card">
+    <form class="login-card" id="gate-form" novalidate>
       <h1>Image-O-Mania</h1>
       <p>Admin access only</p>
       <div id="gate-error" role="alert"></div>
+      <div class="field">
+        <label for="gate-email">Email</label>
+        <input
+          type="email"
+          id="gate-email"
+          placeholder="Admin email"
+          autocomplete="username"
+          required
+        />
+      </div>
       <div class="field">
         <label for="gate-password">Password</label>
         <input
           type="password"
           id="gate-password"
-          placeholder="Enter admin password"
+          placeholder="Password"
           autocomplete="current-password"
+          required
         />
       </div>
-      <button class="btn btn-primary" id="gate-btn" type="button">Login</button>
-    </div>
+      <button class="btn btn-primary" id="gate-btn" type="submit">Login</button>
+    </form>
   </div>
 
   <!-- ══════════════════════════════════════
@@ -1183,21 +1196,41 @@
        SCRIPTS
   ══════════════════════════════════════ -->
   <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-    import { postToPinterest } from '../src/ts/pinterest.js';
+    import { supabase, BUCKET } from '../src/ts/supabase-client';
+    import {
+      BUILTIN_CATEGORIES,
+      CATEGORIES_PATH,
+      loadCategories,
+      categoryFromName as categoryFromNameIn,
+      titleFromName,
+      labelForCategory,
+    } from '../src/ts/categories';
+    import { postToPinterest } from '../src/ts/pinterest';
 
-    // ── Supabase client ──────────────────────────────────────────
-    const SUPABASE_URL     = 'https://mksomjbsvpxbkikjacrz.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_6arxml-8yamM1RQyat8BlQ_YSKvz30j';
-    const BUCKET            = 'designs';
-    const ADMIN_PASSWORD    = 'imageomania2024';
+    // ── Upload limits (keep in step with the bucket settings in
+    //    supabase/storage-policies.sql, which enforce them server-side) ──
+    const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+    const ALLOWED_TYPES = {
+      'image/jpeg':    'jpg',
+      'image/png':     'png',
+      'image/webp':    'webp',
+      'image/gif':     'gif',
+      'image/svg+xml': 'svg',
+    };
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    /** Returns an error message, or null if the file may be uploaded. */
+    function validateImage(file) {
+      if (!ALLOWED_TYPES[file.type]) return `${file.name}: only JPG, PNG, WebP, GIF or SVG images are allowed.`;
+      if (file.size > MAX_UPLOAD_BYTES) return `${file.name}: larger than 10 MB.`;
+      return null;
+    }
 
     // ── DOM refs ─────────────────────────────────────────────────
     const gate        = document.getElementById('gate');
     const dashboard   = document.getElementById('dashboard');
     const gateError   = document.getElementById('gate-error');
+    const gateForm    = document.getElementById('gate-form');
+    const gateEmail   = document.getElementById('gate-email');
     const gatePwd     = document.getElementById('gate-password');
     const gateBtn     = document.getElementById('gate-btn');
     const logoutBtn   = document.getElementById('logout-btn');
@@ -1227,22 +1260,14 @@
         .replace(/^-+|-+$/g, '');
     }
 
-    /** Derive category from filename prefix (matches supabase-images.js). */
+    /** Category of an uploaded file, using every known category (custom ones included). */
     function categoryFromName(name) {
-      const lower = name.toLowerCase();
-      if (/^poster[-_]/.test(lower)) return 'poster';
-      if (/^logo[-_]/.test(lower))   return 'logo';
-      return 'illustration';
+      return categoryFromNameIn(name, catData || BUILTIN_CATEGORIES);
     }
 
-    /** Convert a raw filename into a human-readable title. */
+    /** Human-readable title from a filename (category prefix and timestamp removed). */
     function prettifyName(name) {
-      // strip extension
-      const base = name.replace(/\.[^.]+$/, '');
-      // replace dashes and underscores with spaces, then title-case each word
-      return base
-        .replace(/[-_]+/g, ' ')
-        .replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+      return titleFromName(name, catData || BUILTIN_CATEGORIES);
     }
 
     /** Show a toast. type: 'success' | 'error'. Auto-dismisses after 3 s. */
@@ -1290,35 +1315,66 @@
     // AUTH
     // ═══════════════════════════════════════════════════════════
 
+    // Sign-in is a real Supabase Auth session. Hiding the dashboard is only
+    // cosmetic: uploads, edits and deletes are allowed by the Storage policies
+    // for the admin account alone, so bypassing this UI gains nothing.
+
     function showDashboard() {
       gate.style.display = 'none';
       dashboard.style.display = 'block';
     }
 
-    // Check session on load
-    if (sessionStorage.getItem('admin_auth') === 'true') {
-      showDashboard();
+    function showGate() {
+      dashboard.style.display = 'none';
+      gate.style.display = '';
     }
 
-    gateBtn.addEventListener('click', handleLogin);
-    gatePwd.addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+    function showGateError(message) {
+      gateError.textContent = message;
+      gateError.style.display = 'block';
+    }
 
-    function handleLogin() {
-      const val = gatePwd.value;
-      if (val === ADMIN_PASSWORD) {
-        sessionStorage.setItem('admin_auth', 'true');
-        gateError.style.display = 'none';
-        showDashboard();
-      } else {
-        gateError.textContent = 'Incorrect password. Please try again.';
-        gateError.style.display = 'block';
+    if (!supabase) {
+      showGateError('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
+      gateBtn.disabled = true;
+    } else {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) showDashboard();
+      });
+      supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) showDashboard(); else showGate();
+      });
+    }
+
+    gateForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabase) return;
+      const email = gateEmail.value.trim();
+      const password = gatePwd.value;
+      if (!email || !password) {
+        showGateError('Enter your email and password.');
+        return;
+      }
+
+      gateBtn.disabled = true;
+      gateBtn.textContent = 'Signing in…';
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      gateBtn.disabled = false;
+      gateBtn.textContent = 'Login';
+
+      if (error) {
+        showGateError('Sign-in failed. Check your email and password.');
         gatePwd.value = '';
         gatePwd.focus();
+        return;
       }
-    }
+      gateError.style.display = 'none';
+      gatePwd.value = '';
+      showDashboard();
+    });
 
-    logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('admin_auth');
+    logoutBtn.addEventListener('click', async () => {
+      if (supabase) await supabase.auth.signOut();
       location.reload();
     });
 
@@ -1385,9 +1441,10 @@
     });
 
     async function handleUpload() {
-      const file     = fileInput.files[0];
-      const title    = uploadTitle.value.trim();
-      const category = uploadCategory.value;
+      const file        = fileInput.files[0];
+      const title       = uploadTitle.value.trim();
+      const category    = uploadCategory.value;
+      const description = uploadDesc.value.trim();
 
       // Validate
       if (!file) {
@@ -1399,10 +1456,16 @@
         uploadTitle.focus();
         return;
       }
+      const invalid = validateImage(file);
+      if (invalid) {
+        setUploadStatus(invalid, 'error');
+        return;
+      }
 
       // Build filename: {category}-{slug}-{timestamp}.{ext}
-      const slug     = slugify(title);
-      const ext      = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+      // The extension comes from the checked MIME type, not the user's filename.
+      const slug     = slugify(title) || 'design';
+      const ext      = ALLOWED_TYPES[file.type];
       const filename = `${category}-${slug}-${Date.now()}.${ext}`;
 
       // Loading state
@@ -1422,7 +1485,7 @@
       try {
         const { error } = await supabase.storage
           .from(BUCKET)
-          .upload(filename, file, { cacheControl: '3600', upsert: false });
+          .upload(filename, file, { cacheControl: '3600', upsert: false, contentType: file.type });
 
         clearInterval(progressInterval);
 
@@ -1451,7 +1514,7 @@
           .from(BUCKET)
           .getPublicUrl(filename);
 
-        const description = uploadDesc.value.trim();
+        // description was captured before uploadForm.reset() cleared the field
         const pinResult   = await postToPinterest(publicUrl, title, description);
 
         if (pinResult.ok) {
@@ -1493,7 +1556,10 @@
           .from(BUCKET)
           .list('', { limit: 200, sortBy: { column: 'created_at', order: 'desc' } });
         if (error) return { data: null, error };
-        const files = (data || []).filter(f => f.name && !f.name.startsWith('.'));
+        // Only real image files: skip folders (carousel-posts/, which have no id),
+        // categories.json and hidden placeholder files.
+        const files = (data || []).filter(f =>
+          f.id && f.name && !f.name.startsWith('.') && /\.(jpe?g|png|webp|gif|avif|svg)$/i.test(f.name));
         cachedFiles = files;
         return { data: files, error: null };
       } catch (err) {
@@ -1514,6 +1580,7 @@
     async function loadManage(forceRefresh = false) {
       renderSpinner(manageContent);
 
+      await catLoad(); // titles and badges depend on the category list
       const { data: files, error } = await fetchFiles(forceRefresh);
 
       if (error) {
@@ -1563,7 +1630,7 @@
 
         // Category badge
         const cat      = categoryFromName(file.name);
-        const catLabel = cat.charAt(0).toUpperCase() + cat.slice(1);
+        const catLabel = labelForCategory(cat, catData || BUILTIN_CATEGORIES);
         const badge    = document.createElement('span');
         badge.className = 'category-badge';
         badge.textContent = catLabel; // safe: textContent
@@ -1632,6 +1699,7 @@
     async function loadStats() {
       renderSpinner(statsContent);
 
+      await catLoad(); // counts are per category
       const { data: files, error } = await fetchFiles();
 
       if (error) {
@@ -1650,13 +1718,14 @@
     function buildStats(container, files) {
       container.textContent = '';
 
-      // Count categories
-      const counts = { illustration: 0, poster: 0, logo: 0, other: 0 };
+      // Count per category — every known category (custom ones included)
+      const cats   = catData || BUILTIN_CATEGORIES;
+      const counts = new Map(cats.map(c => [c.slug, 0]));
       files.forEach(f => {
         const cat = categoryFromName(f.name);
-        if (cat in counts) counts[cat]++;
-        else counts.other++;
+        counts.set(cat, (counts.get(cat) || 0) + 1);
       });
+      const perCategory = [...counts].map(([slug, count]) => ({ label: labelForCategory(slug, cats), count }));
 
       const total = files.length;
 
@@ -1672,12 +1741,9 @@
       grid.className = 'stats-grid';
 
       const statDefs = [
-        { label: 'Total Designs',    value: total },
-        { label: 'Illustrations',    value: counts.illustration },
-        { label: 'Posters',          value: counts.poster },
-        { label: 'Logos',            value: counts.logo },
+        { label: 'Total Designs', value: total },
+        ...perCategory.map(({ label, count }) => ({ label, value: count })),
       ];
-      if (counts.other > 0) statDefs.push({ label: 'Other', value: counts.other });
 
       statDefs.forEach(({ label, value }) => {
         const card = document.createElement('div');
@@ -1712,14 +1778,7 @@
       chart.setAttribute('role', 'img');
       chart.setAttribute('aria-label', 'Category breakdown bar chart');
 
-      const barDefs = [
-        { label: 'Illustration', count: counts.illustration },
-        { label: 'Poster',       count: counts.poster },
-        { label: 'Logo',         count: counts.logo },
-      ];
-      if (counts.other > 0) barDefs.push({ label: 'Other', count: counts.other });
-
-      barDefs.forEach(({ label, count }) => {
+      perCategory.forEach(({ label, count }) => {
         const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 
         const row = document.createElement('div');
@@ -1885,11 +1944,21 @@
       return cpMeta;
     }
 
+    /**
+     * Save cpMeta. Returns true on success. On failure the error is shown and
+     * cpMeta is reloaded from storage, so the UI never shows unsaved changes
+     * as if they were saved.
+     */
     async function cpSaveMeta() {
       const blob = new Blob([JSON.stringify(cpMeta, null, 2)], { type: 'application/json' });
       const { error } = await supabase.storage.from(CP_BUCKET)
-        .upload(CP_META_PATH, blob, { cacheControl: '1', upsert: true });
-      if (error) console.error('[CP] meta save failed:', error.message);
+        .upload(CP_META_PATH, blob, { cacheControl: '1', upsert: true, contentType: 'application/json' });
+      if (!error) return true;
+
+      console.error('[CP] meta save failed:', error.message);
+      showToast(`Could not save carousel changes: ${error.message}`, 'error');
+      await cpLoadMeta(true);
+      return false;
     }
 
     function cpGenerateId() {
@@ -1915,7 +1984,12 @@
         createdAt:   new Date().toISOString(),
       };
       cpMeta = meta; // update module ref BEFORE saving so cpSaveMeta writes the new post
-      await cpSaveMeta();
+      if (!(await cpSaveMeta())) {
+        cpSetStatus(cpNewStatus, 'The post could not be saved. Please try again.', 'error');
+        cpNewBtn.disabled = false;
+        cpNewBtn.textContent = 'Create Post';
+        return;
+      }
 
       cpNewForm.reset();
       cpSetStatus(cpNewStatus, '', '');
@@ -2122,18 +2196,21 @@
       const errors = [];
 
       for (const file of files) {
-        const ext      = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const invalid = validateImage(file);
+        if (invalid) {
+          errors.push(invalid);
+          cpImgProgress.value = Math.round(((uploaded + errors.length) / files.length) * 100);
+          continue;
+        }
+        const ext      = ALLOWED_TYPES[file.type];
         const filename = `img-${Date.now()}-${Math.random().toString(36).slice(2,6)}.${ext}`;
         const path     = `${CP_ROOT}/${cpActivePostId}/${filename}`;
 
         cpImgProgressLabel.textContent = `Uploading ${uploaded + 1} / ${files.length}: ${file.name}`;
-        console.log('[CP] uploading to path:', path, 'bucket:', CP_BUCKET);
 
-        const { data: uploadData, error } = await supabase.storage
+        const { error } = await supabase.storage
           .from(CP_BUCKET)
-          .upload(path, file, { cacheControl: '3600', upsert: false });
-
-        console.log('[CP] upload result — data:', uploadData, 'error:', error);
+          .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
 
         if (error) {
           console.error('[CP] upload error for', file.name, ':', error.message, error);
@@ -2147,7 +2224,10 @@
         cpImgProgress.value = Math.round(((uploaded + errors.length) / files.length) * 100);
       }
 
-      await cpSaveMeta();
+      if (uploaded > 0 && !(await cpSaveMeta())) {
+        errors.push(`${uploaded} image(s) were uploaded but could not be added to the post. Please try again.`);
+        uploaded = 0;
+      }
 
       cpImgForm.reset();
       cpImgPreviewList.textContent = '';
@@ -2324,11 +2404,11 @@
           if (fromI === -1 || toI === -1) return;
 
           imgs.splice(toI, 0, imgs.splice(fromI, 1)[0]);
-          await cpSaveMeta();
+          const saved = await cpSaveMeta();
 
           cpRenderImageList(postId);
           cpLoadPosts(false);
-          showToast('Order saved!');
+          if (saved) showToast('Order saved!');
         });
 
         card.setAttribute('draggable', 'true');
@@ -2345,9 +2425,12 @@
       if (error) { showToast('Delete failed: ' + error.message, 'error'); return; }
 
       const meta = await cpLoadMeta();
-      meta[postId].images = (meta[postId].images || []).filter(f => f !== filename);
+      if (meta[postId]) meta[postId].images = (meta[postId].images || []).filter(f => f !== filename);
       cpMeta = meta; // update BEFORE saving
-      await cpSaveMeta();
+      if (!(await cpSaveMeta())) {
+        cpRenderImageList(postId);
+        return;
+      }
 
       rowEl.remove();
       // Renumber badges
@@ -2372,15 +2455,23 @@
       const meta = await cpLoadMeta();
       const post = meta[postId];
 
-      // Delete all images in the post folder
+      // Delete all images in the post folder. Stop if that fails, so the post
+      // is not removed from meta.json while its images are left behind.
       if (post?.images?.length > 0) {
         const paths = post.images.map(f => `${CP_ROOT}/${postId}/${f}`);
-        await supabase.storage.from(CP_BUCKET).remove(paths);
+        const { error } = await supabase.storage.from(CP_BUCKET).remove(paths);
+        if (error) {
+          showToast(`Delete failed: ${error.message}`, 'error');
+          return;
+        }
       }
 
       delete meta[postId];
       cpMeta = meta; // update BEFORE saving
-      await cpSaveMeta();
+      if (!(await cpSaveMeta())) {
+        cpLoadPosts(false);
+        return;
+      }
 
       if (cpActivePostId === postId) {
         cpEditor.style.display = 'none';
@@ -2404,13 +2495,6 @@
     //   [ { slug: "illustration", label: "Illustration", builtin: true }, ... ]
     // ═══════════════════════════════════════════════════════════
 
-    const CAT_PATH     = 'categories.json';
-    const BUILTIN_CATS = [
-      { slug: 'illustration', label: 'Illustration', builtin: true },
-      { slug: 'poster',       label: 'Poster',       builtin: true },
-      { slug: 'logo',         label: 'Logo',         builtin: true },
-    ];
-
     let catData = null; // array of { slug, label, builtin? }
 
     // ── DOM refs ─────────────────────────────────────────────────
@@ -2429,27 +2513,21 @@
     // ── Load / save ──────────────────────────────────────────────
     async function catLoad(force = false) {
       if (catData && !force) return catData;
-      try {
-        const { data, error } = await supabase.storage.from(BUCKET).download(CAT_PATH);
-        if (!error && data) {
-          const parsed = JSON.parse(await data.text());
-          // Merge: keep builtins at front, append custom ones
-          const custom = parsed.filter(c => !c.builtin);
-          catData = [...BUILTIN_CATS, ...custom];
-        } else {
-          catData = [...BUILTIN_CATS];
-        }
-      } catch {
-        catData = [...BUILTIN_CATS];
-      }
+      catData = await loadCategories(supabase); // built-ins first, then custom
       return catData;
     }
 
+    /** Save catData. Returns true on success; on failure shows the error and reloads. */
     async function catSave() {
       const blob = new Blob([JSON.stringify(catData, null, 2)], { type: 'application/json' });
       const { error } = await supabase.storage.from(BUCKET)
-        .upload(CAT_PATH, blob, { cacheControl: '1', upsert: true });
-      if (error) console.error('[Categories] save failed:', error.message);
+        .upload(CATEGORIES_PATH, blob, { cacheControl: '1', upsert: true, contentType: 'application/json' });
+      if (!error) return true;
+
+      console.error('[Categories] save failed:', error.message);
+      catSetStatus(`Could not save categories: ${error.message}`, 'error');
+      await catLoad(true);
+      return false;
     }
 
     // ── Populate a <select> element from catData ─────────────────
@@ -2542,17 +2620,18 @@
       catAddBtn.textContent = 'Adding…';
 
       catData.push({ slug, label });
-      await catSave();
+      const saved = await catSave();
       await refreshAllCategoryDropdowns();
+      catRender();
+
+      catAddBtn.disabled = false;
+      catAddBtn.textContent = 'Add Category';
+      if (!saved) return;
 
       catNameInput.value = '';
       catSlugPreview.value = '';
       catSetStatus('', '');
-      catRender();
       showToast(`Category "${label}" added!`);
-
-      catAddBtn.disabled = false;
-      catAddBtn.textContent = 'Add Category';
     });
 
     catNameInput.addEventListener('keydown', e => { if (e.key === 'Enter') catAddBtn.click(); });
@@ -2562,15 +2641,15 @@
       const confirmed = await confirmModal(`category "${label}"`);
       if (!confirmed) return;
       catData = catData.filter(c => c.slug !== slug);
-      await catSave();
+      const saved = await catSave();
       await refreshAllCategoryDropdowns();
       catRender();
-      showToast(`Category "${label}" deleted.`);
+      if (saved) showToast(`Category "${label}" deleted.`);
     }
 
     // ── Refresh all dropdowns across the admin panel ───────────────
     async function refreshAllCategoryDropdowns() {
-      await catLoad(true); // force re-read from memory (already updated)
+      // catData is already up to date in memory (or was reloaded by a failed save)
       await catPopulateSelect(uploadCategory, uploadCategory.value);
       await catPopulateSelect(cpCategoryInput, cpCategoryInput.value);
     }

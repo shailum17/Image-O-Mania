@@ -1,126 +1,49 @@
-# Supabase Storage Setup Guide
+# Supabase & deployment setup
 
-This guide explains how to connect Image-O-Mania to Supabase Storage so the "My Creative Designs" gallery can fetch images dynamically from the cloud.
+Image-O-Mania stores admin-uploaded designs, carousel posts and categories in a
+Supabase Storage bucket named `designs`. Visitors can only view them; only the
+admin account can upload, edit or delete.
 
----
+## 1. Create the project and the admin account
 
-## 1. Create a Supabase account and project
+1. Create a project at [supabase.com](https://supabase.com).
+2. **Authentication → Users → Add user**: create the admin account (email and a
+   strong password). Copy its **User UID**.
+3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
 
-1. Go to [https://supabase.com](https://supabase.com) and sign up (free tier is sufficient).
-2. Click **New project**, choose a name (e.g. `image-o-mania`), pick a region close to you, and set a database password.
-3. Wait for the project to finish provisioning (about a minute).
+## 2. Apply the storage rules
 
----
+Open [`supabase/storage-policies.sql`](supabase/storage-policies.sql), replace
+`ADMIN_USER_ID` with the UID from step 1, and run the whole file in
+**SQL Editor**. It:
 
-## 2. Create a Storage bucket named `designs`
+- creates the public `designs` bucket if needed;
+- limits uploads to images (plus the two JSON index files), 10 MB max;
+- removes any older policy on the bucket, including ones letting anonymous
+  visitors write or delete;
+- lets everyone read, and only the admin write.
 
-1. In the left sidebar, click **Storage**.
-2. Click **New bucket**.
-3. Enter the name `designs` (must match exactly — the code uses this name).
-4. Leave **Public bucket** toggled **on** (see step 3 below).
-5. Click **Create bucket**.
+The last query should list four policies named `designs: …`.
 
----
+## 3. Environment variables
 
-## 3. Set the bucket to public
+Copy [`.env.example`](.env.example) to `.env.local` for local development, and
+add the same variables in **Vercel → Settings → Environment Variables**.
 
-Making the bucket public lets the browser fetch image URLs without authentication tokens.
+| Variable | Where it's used | Public? |
+|---|---|---|
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | every page | Yes — the publishable key is meant for browsers. Never use the `service_role` key here. |
+| `VITE_UNSPLASH_KEY` | search page | Yes (Unsplash access keys are public, but rate-limited) |
+| `PINTEREST_TOKEN`, `PINTEREST_BOARD_ID`, `ADMIN_EMAIL` | `api/pinterest.js` (server) | **No** — no `VITE_` prefix, so they never reach the browser |
 
-1. In **Storage**, click on the `designs` bucket.
-2. Click the **Settings** (gear) icon or the **Policies** tab.
-3. Ensure the bucket is marked as **Public**. If it was created as public in step 2, this is already done.
+Anything prefixed `VITE_` is built into the public JavaScript. Never put a
+secret in a `VITE_` variable.
 
-> **Note:** If you need private images, leave the bucket private and update `supabase-images.js` to use signed URLs instead of public URLs. That requires additional RLS policy configuration.
+## 4. Using the admin panel
 
----
+Go to `/admin` and sign in with the admin account. Uploaded single designs and
+carousel posts appear on **My Designs**; the filter bar shows every category
+that has at least one design.
 
-## 4. Upload design images to the bucket
-
-1. Open the `designs` bucket in the Supabase Storage UI.
-2. Click **Upload files** and select your design images (`.jpg`, `.svg`, `.png`, etc.).
-3. You can optionally organise images inside a sub-folder (e.g. `my_designs/`). If you do, update the second argument in `fetchDesignImages('designs', 'my_designs')` in `pages/my_designs.html`.
-4. Images will be listed alphabetically in the gallery, so name them consistently (e.g. `design1.jpg`, `design2.jpg`, …).
-
-> **Category naming convention:** The gallery filter buttons (Illustration / Poster / Logo) rely on filename prefixes:
-> - Files starting with `poster-` or `poster_` (e.g. `poster-summer.jpg`) → **Poster** filter
-> - Files starting with `logo-` or `logo_` (e.g. `logo-brand.svg`) → **Logo** filter
-> - All other files → **Illustration** filter (default)
-
----
-
-## 5. Find your Project URL and anon key
-
-1. In the Supabase dashboard, go to **Settings** (gear icon in the left sidebar) → **API**.
-2. Copy the **Project URL** (looks like `https://xyzxyzxyz.supabase.co`).
-3. Copy the **`anon` public** key under **Project API keys** (starts with `eyJhbGci…`).
-
----
-
-## 6. Fill in `window.SUPABASE_CONFIG` in `pages/my_designs.html`
-
-Open `pages/my_designs.html` and find this block near the bottom:
-
-```js
-window.SUPABASE_CONFIG = {
-  url: 'YOUR_SUPABASE_URL',
-  anonKey: 'YOUR_SUPABASE_ANON_KEY'
-};
-```
-
-Replace the placeholders with your real values:
-
-```js
-window.SUPABASE_CONFIG = {
-  url: 'https://xyzxyzxyz.supabase.co',   // your Project URL
-  anonKey: 'eyJhbGciOiJIUzI1NiIs...'      // your anon public key
-};
-```
-
-Save the file. Reload the page — the gallery will now fetch images from Supabase instead of using the static local files.
-
-If Supabase is unreachable or the bucket is empty, the page silently falls back to the static `<figure>` cards already in the HTML.
-
----
-
-## 7. Using environment variables for production Vite builds
-
-For a production build it is better practice to keep credentials out of the HTML file. The project already has placeholder entries in `.env`:
-
-```
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-Replace those placeholder values with your real credentials, then create (or update) `src/ts/supabase.ts` to export a configured client:
-
-```ts
-import { createClient } from '@supabase/supabase-js';
-
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
-```
-
-You can then import this client in TypeScript modules that are processed by Vite, keeping credentials out of the built HTML.
-
----
-
-## 8. ⚠️ Never commit real credentials to git
-
-- The `.env` file already contains a live `VITE_UNSPLASH_KEY`. If you haven't already, add `.env` to `.gitignore` to avoid accidentally committing it. Check with `git check-ignore -v .env`.
-- The Supabase placeholder values added to `.env` are safe as-is, but once you replace them with real keys the entire file becomes sensitive.
-- Never put a real Supabase URL or anon key directly inside a committed HTML or JS file.
-- The `anon` key is technically public-safe (it respects RLS policies), but it is still best practice to keep it out of version control.
-
----
-
-## Quick checklist
-
-- [ ] Supabase project created
-- [ ] `designs` bucket created and set to **public**
-- [ ] Design images uploaded to the bucket
-- [ ] Project URL and anon key copied from Settings → API
-- [ ] `window.SUPABASE_CONFIG` in `pages/my_designs.html` updated with real values
-- [ ] Page tested in browser — gallery loads from Supabase
-- [ ] Real credentials NOT committed to git
+File naming (done automatically by the admin panel):
+`{category}-{title}-{timestamp}.{ext}`, for example `poster-summer-sale-1712345678901.png`.

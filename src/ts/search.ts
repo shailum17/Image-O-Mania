@@ -58,6 +58,12 @@ let page = 1;
 let isLoading = false;
 let currentQuery = '';
 let scrollThrottleTimer: ReturnType<typeof setTimeout> | null = null;
+// Bumped on every new search so responses from an older search are dropped
+// instead of being appended to the new results.
+let searchGeneration = 0;
+// False once the API has no further pages (Lexica has no paging at all).
+let hasMore = true;
+const PER_PAGE = 20;
 
 // ──────────────────────────────────────────────────────────────
 // Helpers
@@ -121,10 +127,12 @@ function buildResultCard(
 // Core search function
 // ──────────────────────────────────────────────────────────────
 async function searchImages(query: string): Promise<void> {
-  if (!query.trim() || isLoading) return;
+  if (!query.trim() || isLoading || !hasMore) return;
 
   isLoading = true;
   currentQuery = query.trim();
+  const generation = searchGeneration;
+  const isStale = (): boolean => generation !== searchGeneration;
 
   const searchType = (document.getElementById('search-type') as HTMLSelectElement | null)
     ?.value ?? 'photos';
@@ -148,7 +156,9 @@ async function searchImages(query: string): Promise<void> {
       }
 
       const data = (await res.json()) as LexicaResponse;
+      if (isStale()) return;
       const images = data.images ?? [];
+      hasMore = false; // Lexica returns a single page; scrolling must not re-append it
 
       if (images.length === 0 && page === 1) {
         setEmptyStateVisible(true);
@@ -171,11 +181,12 @@ async function searchImages(query: string): Promise<void> {
       // ── Unsplash photo search ─────────────────────────────
       // API key is ONLY read from the environment — never hardcoded.
       const key = (import.meta.env as Record<string, string>)['VITE_UNSPLASH_KEY'];
+      if (!key) throw new Error('VITE_UNSPLASH_KEY is not set');
 
       const params = new URLSearchParams({
         query: currentQuery,
         page: String(page),
-        per_page: '20',
+        per_page: String(PER_PAGE),
         order_by: order,
       });
       if (orientation) params.set('orientation', orientation);
@@ -191,7 +202,9 @@ async function searchImages(query: string): Promise<void> {
       }
 
       const data = (await res.json()) as UnsplashResponse;
+      if (isStale()) return;
       const photos = data.results ?? [];
+      if (photos.length < PER_PAGE) hasMore = false;
 
       if (photos.length === 0 && page === 1) {
         setEmptyStateVisible(true);
@@ -214,6 +227,9 @@ async function searchImages(query: string): Promise<void> {
     }
 
   } catch (err) {
+    if (isStale()) return;
+    // Let the next scroll retry the page that failed
+    if (page > 1) page -= 1;
     // Show a non-empty error state rather than silently failing
     if (page === 1) {
       setEmptyStateVisible(true);
@@ -229,7 +245,8 @@ async function searchImages(query: string): Promise<void> {
     }
     console.error('Search error:', err);
   } finally {
-    isLoading = false;
+    // A stale request must not clear the flag owned by the newer search
+    if (!isStale()) isLoading = false;
   }
 }
 
@@ -237,8 +254,10 @@ async function searchImages(query: string): Promise<void> {
 // Reset and fresh search
 // ──────────────────────────────────────────────────────────────
 function resetSearch(): void {
+  searchGeneration += 1; // invalidates any request still in flight
   page = 1;
   isLoading = false;
+  hasMore = true;
   const container = getResultContainer();
   if (container) container.innerHTML = '';
   setEmptyStateVisible(false);
@@ -255,6 +274,7 @@ function handleScroll(): void {
 
     if (
       !isLoading &&
+      hasMore &&
       currentQuery &&
       window.scrollY + window.innerHeight >= document.body.scrollHeight - 200
     ) {
